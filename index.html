@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="Минималистичное школьное расписание">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<title>School Widget</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#000;color:#f5f5f5;font:16px system-ui,-apple-system,Arial,sans-serif;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);max-width:650px;margin:auto}
+header{border-bottom:1px solid #292929;padding:24px 2px 18px}.tag{font-size:11px;letter-spacing:2px;color:#888}h1{font-size:28px;margin:8px 0}.muted,.time,.hint{color:#888}
+nav{display:flex;gap:8px;overflow:auto;padding:16px 0;scrollbar-width:none}.day{background:#111;color:#aaa;border:1px solid #292929;border-radius:12px;padding:10px 14px;white-space:nowrap}.day.active{background:#eee;color:#000}
+.card{background:#111;border:1px solid #292929;border-radius:16px;padding:16px;margin:8px 0 14px}.label{font-size:11px;letter-spacing:1px;color:#888;text-transform:uppercase}#next{font-size:20px;margin-top:8px}.lesson{display:flex;gap:12px;align-items:center;padding:13px 0;border-bottom:1px solid #292929}.lesson:last-child{border:0}.num{border:1px solid #444;border-radius:8px;padding:4px 8px;color:#aaa}.subject{flex:1}.time{font-size:13px}.empty{text-align:center;padding:20px;color:#888}
+button{font:inherit}.primary{width:100%;padding:14px;border:0;border-radius:12px;background:#eee;color:#000;font-weight:650;margin-top:8px}.secondary{width:100%;padding:12px;background:#111;color:#eee;border:1px solid #333;border-radius:12px;margin-top:8px}.editor{display:none;margin-top:14px}.editor.show{display:block}textarea{width:100%;min-height:180px;background:#090909;color:white;border:1px solid #333;border-radius:12px;padding:12px;font:16px/1.7 system-ui}.hint{font-size:12px;line-height:1.5}footer{text-align:center;color:#666;font-size:11px;padding:24px}.install{display:none;margin:12px 0;padding:12px;border:1px solid #333;border-radius:12px;color:#ddd;font-size:13px}
+</style>
+</head>
+<body>
+<header><div class="tag">ТВОЯ НЕДЕЛЯ · SCHOOL WIDGET</div><h1>Расписание</h1><div id="today" class="muted"></div></header>
+<div id="installHelp" class="install">Чтобы установить: открой меню Chrome ⋮ и выбери «Добавить на главный экран» или «Установить приложение».</div>
+<nav id="days"></nav>
+<section class="card"><div class="label">Следующий урок</div><div id="next">Добавь расписание</div><div id="count" class="muted" style="font-size:13px;margin-top:6px">Заполни предметы на неделю</div></section>
+<section class="card"><div class="label" id="daytitle"></div><div id="lessons"></div></section>
+<button class="primary" id="editBtn">Изменить расписание</button>
+<section class="editor" id="editor"><p class="hint">Один урок на строку. Время можно добавить после тире: Математика — 08:30. Изменения сохраняются на этом телефоне.</p><textarea id="entry" placeholder="Математика — 08:30&#10;История — 09:25&#10;Английский — 10:20"></textarea><button class="primary" id="save">Сохранить</button><button class="secondary" id="cancel">Отмена</button></section>
+<footer>BLACK MINIMAL · Работает локально после первой загрузки</footer>
+<script>
+const names=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],full=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'],key='sw_schedule_v1';
+let data={};try{data=JSON.parse(localStorage.getItem(key)||'{}')}catch(e){}
+let selected=(new Date().getDay()+6)%7;
+function parse(s){return s.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{let a=x.split(/\s+[—-]\s+/);return{name:a[0],time:a[1]||''}})}
+function render(){
+ document.getElementById('today').textContent=new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+ let nav=document.getElementById('days');nav.innerHTML='';
+ names.forEach((n,i)=>{let b=document.createElement('button');b.className='day'+(i===selected?' active':'');b.textContent=n;b.onclick=()=>{selected=i;render()};nav.appendChild(b)});
+ document.getElementById('daytitle').textContent=full[selected];
+ let ls=parse(data[selected]||''),box=document.getElementById('lessons');box.innerHTML='';
+ if(!ls.length)box.innerHTML='<div class="empty">Уроки не добавлены</div>';
+ ls.forEach((l,i)=>{let r=document.createElement('div');r.className='lesson';let n=document.createElement('span');n.className='num';n.textContent=i+1;let s=document.createElement('span');s.className='subject';s.textContent=l.name;let t=document.createElement('span');t.className='time';t.textContent=l.time;r.append(n,s,t);box.appendChild(r)});
+ document.getElementById('next').textContent=ls.length?ls[0].name:'Расписание пустое';
+ document.getElementById('count').textContent=ls.length?ls.length+' урок(ов) в этот день':'Нажми «Изменить расписание»';
+}
+document.getElementById('editBtn').onclick=()=>{document.getElementById('entry').value=data[selected]||'';document.getElementById('editor').classList.add('show')};
+document.getElementById('save').onclick=()=>{data[selected]=document.getElementById('entry').value;localStorage.setItem(key,JSON.stringify(data));document.getElementById('editor').classList.remove('show');render()};
+document.getElementById('cancel').onclick=()=>document.getElementById('editor').classList.remove('show');
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if(location.protocol==='https:') document.getElementById('installHelp').style.display='block';
+render();
+</script></body></html>
